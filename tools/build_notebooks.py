@@ -340,9 +340,203 @@ print("saved", paths.MODELS / "pm10_models.joblib")
 """),
 ]
 
+NB03 = [
+    md("""
+# 03: Honest probabilities and the anti-smog traffic light
+
+**Questions:**
+1. Notebook 02's probabilities were too confident. Can we fix them?
+2. Can we forecast whether a province's anti-smog measures will start at the next check?
+
+The rule (Regione Lombardia, DGR XII/2634 of 2024, in force from 1 October 2024): from October
+to March, level-1 measures start after **2 consecutive days above 50 µg/m³** of the provincial
+average PM10, checked on **Mondays and Thursdays** over the two previous days. Level 2 after 7
+days. Measures stop after 2 clean days. The provincial average leaves out industrial, mountain
+and valley-floor stations; the open registry does not mark them, so we leave out Sondrio
+province and stations above 600 m.
+
+Splits: train 2017-18 to 2022-23 (notebook 02), **validation January to March 2024** (the first
+months with archived real weather forecasts, used to calibrate and choose), **test 2024-25 and
+2025-26**.
+"""),
+    code("""
+import matplotlib.pyplot as plt
+import pandas as pd
+
+from smog_alert import baselines, calibrate, features, model, paths
+from smog_alert import trafficlight as tl
+from smog_alert.sources import DAILY_LIMIT
+
+pd.set_option("display.width", 140)
+st = pd.read_parquet(paths.CLEAN / "stations.parquet")
+pm = pd.read_parquet(paths.CLEAN / "pm10_daily.parquet")
+sp = pd.read_csv(paths.RAW / "weather" / "sensor_points.csv", dtype=str)
+w_hist, w_fc = features.load_weather()
+models = model.load()
+TEST = ["2024-25", "2025-26"]
+
+tables = {}
+for h in (1, 2, 3):
+    d = features.build(pm, st, sp, w_hist, w_fc[h], h, "2023-06-30")
+    tables[h] = d.join(model.predict(models[h], d))
+print({h: len(t) for h, t in tables.items()}, "rows (real weather forecasts as input)")
+"""),
+    md(
+        "## 1. Calibrate on the validation months\nSubtract the mean error, and map scores to honest probabilities (isotonic regression)."
+    ),
+    code("""
+cal = {"station": {}, "province": {}}
+rows = []
+for h in (1, 2, 3):
+    d = tables[h]
+    val = d[calibrate.in_validation(d.date)]
+    cal["station"][h] = calibrate.fit_station(val)
+    tables[h] = d = calibrate.apply_station(cal["station"][h], d)
+    te = d[d.season.isin(TEST)]
+    rows.append({"h": h, "bias removed": cal["station"][h]["bias"], "validation rows": len(val),
+                 "MAE before": model.evaluate(te, te.pred, te.p_above)["MAE"],
+                 "MAE after": model.evaluate(te, te.pred_cal, te.p_cal)["MAE"],
+                 "Brier before": model.evaluate(te, te.pred, te.p_above)["Brier"],
+                 "Brier after": model.evaluate(te, te.pred_cal, te.p_cal)["Brier"],
+                 "F1 after": model.evaluate(te, te.pred_cal, te.p_cal)["F1"]})
+pd.DataFrame(rows).set_index("h").round(3)
+"""),
+    code("""
+te = tables[1][tables[1].season.isin(TEST)]
+fig, ax = plt.subplots(figsize=(4.5, 4))
+for col, label in (("p_above", "before"), ("p_cal", "after")):
+    r = model.reliability(te.y, te[col])
+    ax.plot(r.predicted, r.observed, marker="o", label=label)
+ax.plot([0, 1], [0, 1], "--", color="grey")
+ax.set(xlabel="predicted probability", ylabel="share really above the limit", title="Reliability, h = 1, test winters")
+ax.legend()
+model.reliability(te.y, te.p_cal).round(3)
+"""),
+    md("""
+## 2. From stations to provinces
+
+The provincial value is the average of the province's stations, so the forecast is the average
+of the station forecasts. A second isotonic map, fitted on the validation months, turns it into
+the probability that the measured provincial average goes above 50.
+
+First a check that the rule works on open data: measured provincial averages on days when the
+Region announced level-1 measures. On 17 December 2026 (a Thursday check of 15 and 16
+December) the Region activated measures for Friday 18 December in Milano, Bergamo, Brescia,
+Lodi, Mantova, Monza e Brianza, Pavia and Varese (Cremona was already at level 2).
+"""),
+    code("""
+observed = tl.provincial_means(pm, st)
+observed.loc["2026-12-15":"2026-12-16"].round(0).rename(columns=tl.NAMES)
+"""),
+    code("""
+prov_tables, p_province = {}, {}
+rows = []
+for h in (1, 2, 3):
+    t = calibrate.provincial_table(tables[h], st, observed)
+    cal["province"][h] = iso = calibrate.fit_province(t)
+    t["p"] = iso.predict(t.pred)
+    t["season"] = baselines.winter_season(t.date).values
+    prov_tables[h] = t
+    p_province[h] = t.set_index(["date", "province"])["p"]
+    te = t[t.season.isin(TEST) & t.obs.notna()]
+    pers = observed.shift(h).stack().rename("pers")
+    te = te.join(pers, on=["date", "province"])
+    s_model = baselines.scores(te.obs, te.pred)
+    s_pers = baselines.scores(te.obs, te.pers)
+    rows.append({"h": h, "rows": len(te), "MAE persistence": s_pers["MAE"], "MAE model": s_model["MAE"],
+                 "F1 persistence": s_pers["F1"], "F1 model": s_model["F1"],
+                 "Brier model": ((te.obs > DAILY_LIMIT) - te.p).pow(2).mean()})
+pd.DataFrame(rows).set_index("h").round(3)
+"""),
+    md(
+        "## 3. How often were measures in force?\nThe rule simulated on measured provincial averages: days at level 1 or 2 per winter."
+    ),
+    code("""
+states = pd.DataFrame({p: tl.simulate(observed[p].loc["2024-09-01":]) for p in tl.PROVINCES})
+states["season"] = baselines.winter_season(states.index.to_series()).values
+days_on = states[states.season.notna()].groupby("season")[tl.PROVINCES].agg(lambda s: (s > 0).sum())
+ax = days_on.rename(columns=tl.NAMES).T.plot.barh(figsize=(8, 4.5), title="Days with anti-smog measures (simulated)")
+ax.set_xlabel("days")
+ax.grid(axis="x", alpha=0.3)
+days_on.rename(columns=tl.NAMES).T
+"""),
+    md("""
+## 4. Forecasting the next check
+
+Every morning, for each province: the probability that the next Monday or Thursday check will
+find two days above the limit. Days already measured count as certain; for days still ahead we
+use the province forecast. Two forecast days are linked (smog lasts several days), so we
+compare two ways to combine them, the smaller probability or the product, and **pick the one
+that does better on the validation months**. Cases where both checked days are already
+measured are left out: they are known, not forecast.
+"""),
+    code("""
+def brier(r, col):
+    r = r[r.complete & r[col].notna()]
+    return ((r.triggered - r[col]) ** 2).mean()
+
+choice = {m: brier(calibrate.trigger_forecasts(observed, p_province, *calibrate.VALIDATION, method=m), "p")
+          for m in ("min", "product")}
+cal["trigger_method"] = method = min(choice, key=choice.get)
+print("validation Brier:", {k: round(v, 4) for k, v in choice.items()}, "-> using", method)
+"""),
+    code("""
+trig = calibrate.trigger_forecasts(observed, p_province, "2024-09-30", "2026-03-30", method=method)
+trig = trig[trig.complete & trig.p.notna() & trig.p_persistence.notna()]
+trig = trig[baselines.winter_season(trig.control_day).isin(TEST).values]
+rows = []
+for col, name in (("p_persistence", "persistence"), ("p", "model")):
+    hit = (trig[col] >= 0.5) & trig.triggered
+    rows.append({"method": name, "Brier": brier(trig, col), "precision": hit.sum() / (trig[col] >= 0.5).sum(),
+                 "recall": hit.sum() / trig.triggered.sum()})
+print(f"{len(trig):,} forecasts of the next check; {trig.triggered.mean():.1%} of checks triggered level 1")
+pd.DataFrame(rows).set_index("method").round(3)
+"""),
+    code("""
+r = model.reliability(trig.triggered.astype(float) * 100, trig.p, bins=5)
+ax = r.plot(x="predicted", y="observed", marker="o", legend=False, figsize=(4.5, 4), title="Reliability, next check")
+ax.plot([0, 1], [0, 1], "--", color="grey")
+ax.set(xlabel="predicted probability", ylabel="share of checks that triggered")
+r.round(3)
+"""),
+    code("""
+calibrate.save(cal)
+print("saved", paths.MODELS / "calibration.joblib")
+"""),
+    md("""
+## What we learned
+
+- **The bias fix works.** Taking off the mean error from January to March 2024 (2.6 to 4.0 µg/m³)
+  cuts station MAE on the test winters from 7.49 to 6.93 (h = 1), 9.94 to 8.85 (h = 2) and 11.36
+  to 10.17 (h = 3). Brier improves at every horizon. F1 drops a little at h = 1 (0.684 to 0.668).
+- **Probabilities are now honest at station level.** After isotonic recalibration a forecast of
+  0.85 comes true about 81% of the time, and 0.69 about 64% (before: 0.75 came true about 58%).
+- **Provinces are easier than stations.** Averaging cancels part of each station's error. The
+  provincial MAE is 6.0 / 8.1 / 9.5 at h = 1 / 2 / 3, against 8.9 / 12.6 / 14.4 for persistence.
+  F1 for days above 50 is 0.70 / 0.61 / 0.53 against 0.60 / 0.44 / 0.35.
+- **The rule works on open data.** On 15 and 16 December 2026 the measured provincial means were
+  above 50 on both days in exactly the provinces where the Region started measures on 18 December.
+  Como (56, then 48) and Lecco (42) stayed below.
+- **Some provinces live with measures much more.** Monza e Brianza had measures on 42 and 44 days
+  in the last two winters; Lecco and Varese on almost none.
+- **Forecasting the next check beats persistence clearly.** Over 2,849 forecasts on the test
+  winters (8.4% triggered), Brier is 0.042 against 0.130. When the model says 50% or more, it is
+  right 67% of the time (persistence 37%), and it catches 54% of the activations (persistence 80%,
+  because it says "yes" far more often). Product and minimum were tied on validation.
+- **Limits.** Only one validation winter (three months) is available with real weather
+  forecasts. At the top end the trigger probabilities are still a bit high (0.71 predicted, 0.60
+  observed). The open registry does not mark industrial stations, so our provincial average is a
+  close proxy, not the official number.
+
+**Next:** a daily pipeline and a Streamlit dashboard that shows tomorrow's map and the chance of
+measures at the next check, plus a comparison with the CAMS air-quality forecast.
+"""),
+]
+
 NOTEBOOKS = {
     "01": ("01_data_and_baselines.ipynb", NB01),
     "02": ("02_weather_and_first_model.ipynb", NB02),
+    "03": ("03_calibration_and_traffic_light.ipynb", NB03),
 }
 
 

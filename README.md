@@ -4,7 +4,7 @@ Open-data forecasts of PM10 air pollution for Lombardy, 1 to 3 days ahead, with 
 probability of going over the 50 µg/m³ daily limit and of the province's anti-smog
 measures being switched on.
 
-**Status:** step 1 of 6 (data check). See [docs/01_data_and_gap_report.md](docs/01_data_and_gap_report.md).
+**Status:** step 3 of 6 (forecast model and traffic light done). See [docs/01_data_and_gap_report.md](docs/01_data_and_gap_report.md).
 
 ## Data (all open)
 
