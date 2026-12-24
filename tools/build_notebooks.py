@@ -173,7 +173,177 @@ Next: notebook 02 adds weather (Open-Meteo) and trains the first model.
 """),
 ]
 
-NOTEBOOKS = {"01": ("01_data_and_baselines.ipynb", NB01)}
+NB02 = [
+    md("""
+# 02: Weather features and the first model
+
+**Question:** with weather forecasts, can a model beat "tomorrow = today"?
+
+Timing, so the model never sees the future: the forecast is issued on the morning of day
+t + 1, when ARPA has published PM10 up to day t. We forecast day t + h, for h = 1, 2, 3.
+
+Weather for the target day comes from two sources:
+- **history:** the weather that really happened (reanalysis). Used for training, because
+  past forecasts are only archived from January 2024. In a test it is an optimistic upper bound.
+- **forecast:** the real forecast issued on day t for the target day (Open-Meteo Previous Runs).
+  This is what the model would really have had: the honest test.
+
+Weather data by Open-Meteo.com (CC BY 4.0). PM10: ARPA Lombardia (CC0 1.0).
+"""),
+    code("""
+import matplotlib.pyplot as plt
+import pandas as pd
+from sklearn.inspection import permutation_importance
+
+from smog_alert import baselines, features, model, paths
+from smog_alert.sources import DAILY_LIMIT
+
+pd.set_option("display.width", 140)
+st = pd.read_parquet(paths.CLEAN / "stations.parquet")
+pm = pd.read_parquet(paths.CLEAN / "pm10_daily.parquet")
+sp = pd.read_csv(paths.RAW / "weather" / "sensor_points.csv", dtype=str)
+w_hist, w_fc = features.load_weather()
+print(f"weather: {len(w_hist):,} point-days of history, {len(w_fc[1]):,} of forecasts per lead")
+"""),
+    md("""
+## 1. How wrong are the weather forecasts?
+Mean absolute error of the forecast daily values against what really happened, winters 2024 to today.
+"""),
+    code("""
+rows = []
+for h in (1, 2, 3):
+    m = w_fc[h].merge(w_hist, on=["point", "date"], suffixes=("_fc", ""))
+    rows.append({"lead (days)": h, **{c: (m[f"{c}_fc"] - m[c]).abs().mean() for c in
+                 ["t_mean", "t_range", "wind_mean", "precip", "pressure", "rh_mean"]}})
+pd.DataFrame(rows).set_index("lead (days)").round(2)
+"""),
+    md("""
+## 2. Build the tables and train
+
+Same split as notebook 01: train on the winters 2017-18 to 2022-23, test on 2024-25 and 2025-26.
+One regressor (the PM10 value) and one classifier (above 50 µg/m³ or not) per horizon,
+both gradient-boosted trees (scikit-learn HistGradientBoosting).
+
+Features: PM10 today and the two days before, 7-day mean, the regional average and share of
+stations above the limit today, the station's own winter average from training years, its
+position and altitude, today's weather, the target day's weather and the change between them,
+day of year, day of week, holidays.
+"""),
+    code("""
+TRAIN_END = "2023-06-30"
+TRAIN = ["2017-18", "2018-19", "2019-20", "2020-21", "2021-22", "2022-23"]
+TEST = ["2024-25", "2025-26"]
+
+models, tables = {}, {}
+for h in (1, 2, 3):
+    d_hist = features.build(pm, st, sp, w_hist, w_hist, h, TRAIN_END)
+    d_fc = features.build(pm, st, sp, w_hist, w_fc[h], h, TRAIN_END)
+    cols = features.feature_columns(d_hist)
+    train = d_hist[d_hist.season.isin(TRAIN)]
+    models[h] = model.fit(train, cols)
+    tables[h] = {"history": d_hist[d_hist.season.isin(TEST)], "forecast": d_fc[d_fc.season.isin(TEST)]}
+    print(f"h={h}: {len(train):,} training rows, {len(tables[h]['forecast']):,} test rows, {len(cols)} features")
+"""),
+    md("## 3. Results on the test winters"),
+    code("""
+clim_p = baselines.long(baselines.climatology_prob(baselines.to_grid(pm), TRAIN_END), "p")
+rows = []
+for h in (1, 2, 3):
+    te = tables[h]["forecast"]
+    pers_p = (te.pm_t > DAILY_LIMIT).astype(float)
+    cp = clim_p.reindex(pd.MultiIndex.from_frame(te[["date", "sensor"]])).values
+    rows.append({"h": h, "method": "persistence", **model.evaluate(te, te.pm_t, pers_p)})
+    rows.append({"h": h, "method": "climatology", **model.evaluate(te, te.station_mean, pd.Series(cp, index=te.index))})
+    for source in ("history", "forecast"):
+        t = tables[h][source]
+        p = model.predict(models[h], t)
+        rows.append({"h": h, "method": f"model, {source} weather", **model.evaluate(t, p.pred, p.p_above)})
+results = pd.DataFrame(rows).set_index(["h", "method"]).drop(columns="n")
+results.round(3)
+"""),
+    code("""
+honest = results.xs("model, forecast weather", level="method")
+pers = results.xs("persistence", level="method")
+fig, ax = plt.subplots(1, 2, figsize=(10, 3.3))
+pd.DataFrame({"persistence": pers.MAE, "model (real forecasts)": honest.MAE}).plot.bar(ax=ax[0], rot=0)
+ax[0].set_title("Mean error (µg/m³), lower is better")
+pd.DataFrame({"persistence": pers.F1, "model (real forecasts)": honest.F1}).plot.bar(ax=ax[1], rot=0)
+ax[1].set_title("F1 for days above 50 µg/m³, higher is better")
+for a in ax:
+    a.set_xlabel("days ahead")
+    a.grid(axis="y", alpha=0.3)
+plt.tight_layout()
+"""),
+    md("""
+## 4. Are the probabilities honest?
+When the model says "70% chance above the limit", does it happen about 70% of the time?
+Tomorrow's forecast (h = 1), real weather forecasts, test winters.
+"""),
+    code("""
+te = tables[1]["forecast"]
+p = model.predict(models[1], te)
+rel = model.reliability(te.y, p.p_above)
+ax = rel.plot(x="predicted", y="observed", marker="o", figsize=(4.5, 4), legend=False,
+              title="Reliability, h = 1")
+ax.plot([0, 1], [0, 1], "--", color="grey")
+ax.set_xlabel("predicted probability")
+ax.set_ylabel("share really above the limit")
+rel.round(3)
+"""),
+    md(
+        "## 5. What drives the forecast?\nPermutation importance (drop in R² when a feature is shuffled), on a sample of test rows."
+    ),
+    code("""
+imp = {}
+for h in (1, 3):
+    t = tables[h]["forecast"].sample(4000, random_state=0)
+    r = permutation_importance(models[h]["reg"], t[models[h]["cols"]], t.y, n_repeats=3, random_state=0)
+    imp[f"h={h}"] = pd.Series(r.importances_mean, index=models[h]["cols"])
+imp = pd.DataFrame(imp).sort_values("h=3", ascending=False)
+imp.head(12).round(3)
+"""),
+    md(
+        "## 6. One station, one winter\nMilano Verziere, winter 2025-26: what happened and what the model said the day before."
+    ),
+    code("""
+sensor = st.loc[st.station == "Milano Verziere", "sensor"].iloc[0]
+te = tables[1]["forecast"]
+one = te[(te.sensor == sensor) & (te.season == "2025-26")].copy()
+one["pred"] = model.predict(models[1], one)["pred"]
+ax = one.set_index("date")[["y", "pred"]].rename(columns={"y": "measured", "pred": "forecast (1 day ahead)"}).plot(
+    figsize=(10, 3.3), title="Milano Verziere, PM10 (µg/m³)")
+ax.axhline(DAILY_LIMIT, color="tab:red", lw=1, ls="--")
+ax.grid(alpha=0.3)
+"""),
+    code("""
+model.save(models)
+print("saved", paths.MODELS / "pm10_models.joblib")
+"""),
+    md("""
+## What we learned
+
+1. **Weather forecasts are good but not perfect.** One day ahead, the daily mean temperature is
+   off by about 0.9 °C and the wind by about 1.7 km/h; errors grow a little with the lead time.
+2. **The model clearly beats persistence, with real forecasts.** Tomorrow: mean error 7.5 vs
+   9.6 µg/m³, F1 0.68 vs 0.59. In three days: 11.4 vs 14.7, F1 0.53 vs 0.36. The gain grows with
+   the horizon, because that is where weather matters most.
+3. **Using real forecasts costs little.** Compared with "perfect" weather, the honest model
+   loses only 0.3 to 0.6 µg/m³ of error and up to 0.03 of F1.
+4. **Tomorrow depends on today; three days out depends on the weather.** At h = 1 today's PM10
+   dominates. At h = 3 rain, pressure (stable high-pressure days trap smog), the last week's
+   level and humidity changes matter most.
+5. **The probabilities are too confident.** When the model says 75%, it happens about 58% of the
+   time. The model also predicts about 3 µg/m³ too high on the test winters. Likely reason: the
+   air keeps getting cleaner, so a model trained on 2017 to 2023 expects too much smog.
+   Notebook 03 fixes this by recalibrating on the 2023-24 winter, then turns station forecasts
+   into the anti-smog traffic light for each province.
+"""),
+]
+
+NOTEBOOKS = {
+    "01": ("01_data_and_baselines.ipynb", NB01),
+    "02": ("02_weather_and_first_model.ipynb", NB02),
+}
 
 
 def build(key):
