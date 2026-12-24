@@ -1,0 +1,96 @@
+sensor,idstazione,station,town,provincia,lat,lng,quota,active,datastart,datastop
+6905,502,Milano v.Juvara,Milano,MI,45.47322769,9.22231536,122.0,False,1998-02-13,2007-06-11
+6907,513,Trezzo sull'Adda v.Nenni,Trezzo sull'Adda,MI,45.61370028,9.508134,199.0,False,2001-04-03,2017-01-01
+6908,531,Pioltello Limito,Pioltello,MI,45.48363242,9.32736196,114.0,True,1998-02-21,
+6909,536,Arese v. Matteotti,Arese,MI,45.54343664,9.08072867,157.0,False,2002-01-18,2018-07-30
+6910,542,Meda v. Gagarin,Meda,MB,45.660992,9.160225,222.0,True,1998-02-06,
+6911,543,Vimercate v. dell'Ospedale,Vimercate,MB,45.611744,9.3677,194.0,False,1998-02-06,2018-07-30
+6912,546,Magenta v. F. Turati,Magenta,MI,45.46242074,8.88021388,137.0,True,1998-02-25,
+6915,554,Saronno v.Santuario,Saronno,VA,45.62735705,9.02640138,212.0,True,2003-12-16,
+6917,558,Busto Arsizio  Accam,Busto Arsizio,VA,45.58289429,8.84216546,206.0,True,1999-01-20,
+6918,560,Varese v.Copelli,Varese,VA,45.8169745,8.82024911,383.0,True,2003-07-17,
+6919,561,Como v.Cattaneo,Como,CO,45.81504217,9.06697886,202.0,True,2000-01-04,
+6921,564,Erba v. Battisti,Erba,CO,45.8085738,9.2217792,279.0,False,2009-06-13,2024-07-11
+6922,566,Olgiate Comasco v.Roma,Olgiate Comasco,CO,45.78389908,8.96640489,404.0,False,1995-02-01,2010-04-15
+6924,570,Tirano Viale Italia,Tirano,SO,46.216293,10.170397,439.0,False,1999-12-15,2012-04-02
+6925,571,Bormio v.Monte Braulio,Bormio,SO,46.46952397,10.37543275,1225.0,True,2003-04-18,
+6926,572,Morbegno v.Cortivacci,Morbegno,SO,46.135486,9.56624,262.0,True,1999-12-14,
+6927,574,Lecco v. Amendola,Lecco,LC,45.85019631,9.39558125,214.0,True,2000-05-12,
+6929,576,Merate v. Madonna di Loreto,Merate,LC,45.69795956,9.40619194,279.0,True,2000-01-01,
+6931,583,Bergamo v.Meucci,Bergamo,BG,45.69104328,9.64366092,249.0,True,2000-07-03,
+6934,591,Seriate v. Garibaldi,Seriate,BG,45.68636206,9.71495853,256.0,False,2000-01-28,2003-08-12
+6935,592,Treviglio p.zza Insurrezione,Treviglio,BG,45.51933533,9.59201917,191.0,True,2000-02-03,
+6936,596,Osio Sotto v.per Levate,Osio Sotto,BG,45.62055568,9.61173782,182.0,True,2000-05-24,
+6937,597,Lallio v. Sforzatica,Lallio,BG,45.65967114,9.61858011,212.0,False,2000-05-24,2017-01-01
+6939,600,Lodi v.Vignati,Lodi,LO,45.30601628,9.48527511,80.0,True,2000-12-05,
+6940,601,Montanaso Lombardo SP 202,Montanaso Lombardo,LO,45.33613419,9.45255314,84.0,False,2004-07-30,2017-01-01
+6942,628,Cremona p.zza Libertà,Cremona,CR,45.13738208,10.03237064,61.0,False,1996-06-05,2006-04-04
+6943,630,Crema v.Indipendenza,Crema,CR,45.36941556,9.67727511,78.0,False,1999-10-28,2007-04-03
+6944,632,Pizzighettone v.Formigara,Pizzighettone,CR,45.18169064,9.79339003,45.0,False,2000-02-03,2014-01-02
+6945,633,Soresina v. Landriani,Soresina,CR,45.28398,9.86340258,70.0,True,2000-02-04,
+6947,643,Pavia p.zza Minerva,Pavia,PV,45.18633544,9.14667703,77.0,True,2002-06-06,
+6948,644,Vigevano v.Petrarca,Vigevano,PV,45.32640825,8.86031156,107.0,False,2002-06-06,2013-09-19
+6951,649,Brescia v.Broletto,Brescia,BS,45.54006456,10.22281989,149.0,True,2000-09-23,
+6952,654,Sarezzo v.Minelli,Sarezzo,BS,45.64962671,10.20509022,269.0,True,2000-06-23,
+6953,659,Odolo v.Praes,Odolo,BS,45.64605175,10.38929672,349.0,True,2000-06-23,
+6954,661,Rezzato v.De Gasperi,Rezzato,BS,45.51571417,10.33624003,147.0,True,1997-01-27,
+6955,663,Mantova v.Ariosto,Mantova,MN,45.14526864,10.80333489,18.0,True,2003-01-01,
+6956,528,Milano Verziere,Milano,MI,45.46334886,9.19532511,116.0,True,2001-11-01,
+6958,569,Sondrio v.Mazzini,Sondrio,SO,46.16797103,9.87014581,307.0,True,1999-12-08,
+6959,565,Cantù v.Meucci,Cantù,CO,45.73083728,9.12573936,369.0,True,1999-01-01,
+6962,595,Filago v.Don Milani,Filago,BG,45.63387247,9.55609572,190.0,True,2004-10-14,
+9739,608,Codogno v.Trento,Codogno,LO,45.15937678,9.69815314,59.0,True,2005-04-09,
+9740,604,Tavazzano con Villavesco v.Cascina Bagnolo,Tavazzano con Villavesco,LO,45.33036444,9.41464375,85.0,True,2005-04-05,
+9831,670,Mantova S.Agnese,Mantova,MN,45.16057658,10.79557331,22.0,True,2004-12-30,
+9832,671,Mantova Tridolino,Mantova,MN,45.153328,10.859272,22.0,False,2004-12-28,2024-01-31
+9835,664,Mantova p.zza Gramsci,Mantova,MN,45.15175186,10.78141717,18.0,True,2004-12-28,
+9872,673,Voghera v.Pozzoni,Voghera,PV,44.99955481,9.00844961,90.0,True,2005-07-05,
+9890,674,Monza v.Machiavelli,Monza,MB,45.574117,9.263808,162.0,True,2005-11-18,
+9891,552,Varese v.Vidoletti,Varese,VA,45.83690178,8.80393513,425.0,False,2006-05-01,2010-04-01
+9927,677,Cremona Via Fatebenefratelli,Cremona,CR,45.14254358,10.04384767,43.0,True,2006-04-08,
+9961,669,Brescia Villaggio Sereno,Brescia,BS,45.51306214,10.19190606,70.0,True,2006-01-01,
+9963,508,Cassano d'Adda v.di Vona,Cassano d'Adda,MI,45.52000944,9.51223153,133.0,False,2006-01-01,2017-12-12
+9965,609,Casirate d'Adda v. Cimitero,Casirate d'Adda,BG,45.49822794,9.55624181,108.0,True,2006-01-01,
+9967,509,Rivolta d'Adda v.Beccaria,Rivolta d'Adda,CR,45.46855439,9.51135561,101.0,False,2006-01-10,2018-01-01
+9976,679,Valmadrera v.Pozzi,Valmadrera,LC,45.84221272,9.35166247,247.0,True,2006-02-11,
+10027,685,Calusco d'Adda v. Caduti sul Lavoro,Calusco d'Adda,BG,45.69043647,9.48426111,273.0,True,2006-06-30,
+10043,687,Ferno v.Di Dio,Ferno,VA,45.61924753,8.75697656,215.0,True,2006-11-29,
+10072,693,Sannazzaro de' Burgondi v.Traversi,Sannazzaro de' Burgondi,PV,45.10277464,8.90418742,85.0,True,2007-01-01,
+10077,694,Salionze v. Campagna Rossa,Salionze,VR,45.40331803,10.72660167,109.0,False,2006-11-29,
+10083,695,Ponti sul Mincio v.San Martino,Ponti sul Mincio,MN,45.41277633,10.68336214,113.0,True,2006-12-20,
+10103,697,Borgofranco sul Po loc. Bonizzo,Borgofranco sul Po,MN,45.04650286,11.18094889,14.0,True,2007-01-01,
+10114,698,Ceneselli v. Moro,Ceneselli,RO,45.013458,11.372581,13.0,False,2007-01-01,2017-01-01
+10149,701,Ostiglia v.Colombo,Ostiglia,MN,45.07331225,11.13703575,14.0,False,2007-01-01,2017-01-01
+10173,703,Schivenoglia v. Malpasso,Schivenoglia,MN,45.01688067,11.07609728,,True,2007-01-01,
+10185,704,Sermide e Felonica v. Dalla Chiesa,Sermide e Felonica,MN,45.00461511,11.29402483,11.0,False,2007-01-01,2017-01-01
+10273,705,Milano Pascal Città Studi,Milano,MI,45.478347,9.231667,122.0,True,2007-04-21,
+10290,706,Lecco v.Sora,Lecco,LC,45.86375372,9.39995481,272.0,True,2000-12-31,
+10320,548,Milano v.Senato,Milano,MI,45.470501,9.19746075,118.0,True,2007-08-10,
+10335,709,Vigevano v.Valletta,Vigevano,PV,45.30361483,8.84480578,109.0,True,2007-08-08,
+10339,629,Crema v.XI febbraio,Crema,CR,45.36631075,9.70395139,79.0,True,2007-09-25,
+10343,708,Parona v. della Miseria,Parona,PV,45.28194289,8.75433614,112.0,True,2007-09-28,
+10352,517,Turbigo,Turbigo,MI,45.52655611,8.73650211,141.0,True,2008-01-01,
+10354,516,Robecchetto con Induno v. Pertini,Robecchetto con Induno,MI,45.51782742,8.76656744,135.0,False,2008-06-27,2023-06-06
+10390,556,Gallarate  P.zza S.Lorenzo,Gallarate,VA,45.65746297,8.79757739,240.0,False,2003-01-01,2018-07-30
+10413,1263,Villa di Serio v. Glera,Villa di Serio,BG,45.727881,9.738481,280.0,False,2008-10-07,2018-07-30
+10483,1265,Lodi S.Alberto,Lodi,LO,45.30278678,9.49528589,76.0,True,2009-08-03,
+10484,1266,Bertonico v.Moro,Bertonico,LO,45.23349689,9.66625758,65.0,True,2009-08-03,
+10491,681,Moggio Loc. Penscei,Moggio,LC,45.91279097,9.49754261,1194.0,True,2009-03-31,
+10501,655,Darfo Boario Terme v. De Amicis,Darfo Boario Terme,BS,45.87460256,10.17736553,221.0,False,2008-12-23,2023-07-12
+10548,1269,Dalmine v.Verdi,Dalmine,BG,45.64971,9.60123469,207.0,True,2010-02-26,
+12028,642,Pavia v. Folperti,Pavia,PV,45.19468231,9.16464919,77.0,True,2011-02-04,
+12531,1297,Spinadesco v.Battisti,Spinadesco,CR,45.15047339,9.93059842,48.0,True,2011-02-16,
+12584,627,Cremona P.zza Cadorna,Cremona,CR,45.13195042,10.01574064,39.0,True,2012-01-01,
+12585,1303,Cremona v.Gerre Borghi,Cremona,CR,45.10954275,10.06924181,36.0,False,2012-01-01,2017-01-01
+17290,1374,Monza Parco,Monza,MB,45.603072,9.276156,181.0,True,2013-02-15,
+17293,1264,Sondrio v.Paribelli,Sondrio,SO,46.16785664,9.87921169,290.0,True,2012-10-09,
+20155,690,Mezzana Bigli loc. Casoni,Mezzana Bigli,PV,45.06966728,8.86890217,73.0,True,2013-11-20,
+20197,598,San Rocco al Porto v.Matteotti,San Rocco al Porto,LO,45.08199189,9.70079278,50.0,True,2002-01-01,
+20428,683,Cassano d'Adda 2-v.Milano,Cassano d'Adda,MI,45.52647322,9.515991,133.0,False,2017-12-19,2024-04-07
+20429,501,Milano v.Marche,Milano,MI,45.49631883,9.19093444,129.0,True,2018-01-01,
+20496,1801,Brescia v.Tartaglia,Brescia,BS,45.54264789,10.21120522,151.0,True,2020-12-08,
+20565,584,Bergamo v.Garibaldi,Bergamo,BG,45.69568669,9.66126061,249.0,True,2008-12-19,
+20566,626,Corte de' Cortesi con Cignone v. Villa Strada Forca,Corte de' Cortesi con Cignone,CR,45.27848997,10.00620528,57.0,True,2022-11-18,
+20571,665,Viadana v. Cavalli,Viadana,MN,44.92469933,10.51750417,37.0,True,2023-01-18,
+20753,1322,DarfoBT,Darfo Boario Terme,BS,45.87626097,10.17883506,221.0,True,2024-02-28,
+20772,683,Cassano d'Adda 2-v.Milano,Cassano d'Adda,MI,45.52647322,9.515991,133.0,True,2024-04-08,

@@ -21,6 +21,12 @@ from .baselines import to_grid, winter_season
 from .sources import DAILY_LIMIT
 from .weather import VARIABLES
 
+TRAIN_END = "2023-06-30"  # last day of the training data (winters 2017-18 to 2022-23)
+
+# Province codes used as a feature. Fixed here so a day with fewer stations gets the same codes
+# as training (training saw all 12 provinces with an active station, in this order).
+PROVINCE_CODES = ["BG", "BS", "CO", "CR", "LC", "LO", "MB", "MI", "MN", "PV", "SO", "VA"]
+
 DAILY = [
     "t_mean",
     "t_min",
@@ -90,11 +96,15 @@ def build(
     w_target: pd.DataFrame,
     h: int,
     train_end: str,
+    means: pd.Series | None = None,
+    live: bool = False,
 ) -> pd.DataFrame:
     """One row per sensor and issue day t, target day t + h (winter target days only).
 
     w_hist gives the weather observed on day t; w_target the weather for day t + h
     (history for training, real forecasts for the honest test).
+    means: each station's training-winter average, if pm does not hold the training years.
+    live: keep rows whose target day is not measured yet (the daily forecast).
     """
     grid = to_grid(pm)
     region = grid.mean(axis=1)
@@ -114,13 +124,18 @@ def build(
         parts.append(s.rename(name))
     df = pd.concat(parts, axis=1).reset_index()
     df["date"] = df["t"] + pd.Timedelta(days=h)
-    df = df[winter_season(df["date"]).notna().values & df["y"].notna() & df["pm_t"].notna()]
+    keep = winter_season(df["date"]).notna().values & df["pm_t"].notna()
+    if not live:
+        keep &= df["y"].notna()
+    df = df[keep]
 
     df["region_t"] = df["t"].map(region)
     df["region_above_t"] = df["t"].map(region_above)
     df = df.merge(sensor_points, on="sensor", how="inner")
     st = stations.set_index("sensor")[["lat", "lng", "quota", "provincia"]]
-    df = df.join(st, on="sensor").join(station_means(pm, train_end), on="sensor")
+    df = df.join(st, on="sensor").join(
+        means if means is not None else station_means(pm, train_end), on="sensor"
+    )
 
     today = w_hist.rename(columns={c: f"{c}_t" for c in DAILY}).rename(columns={"date": "t"})
     target = w_target.rename(columns={c: f"{c}_d" for c in DAILY})
@@ -133,7 +148,7 @@ def build(
     df["dow"] = df["date"].dt.day_of_week
     md = df["date"].dt.month * 100 + df["date"].dt.day
     df["holidays"] = ((md >= 1224) | (md <= 106)).astype(int)
-    df["province"] = df["provincia"].astype("category").cat.codes
+    df["province"] = pd.Categorical(df["provincia"], categories=PROVINCE_CODES).codes
     df["season"] = winter_season(df["date"]).values
     df["h"] = h
     return df.drop(columns=["provincia"]).reset_index(drop=True)
