@@ -8,6 +8,8 @@
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+**Full write-up:** [learnaiwithali.com/projects/smog-alert-lombardia](https://learnaiwithali.com/projects/smog-alert-lombardia/)
+
 ![Provinces tab of the live app](docs/images/app_provinces.jpg)
 
 ## Why
