@@ -1,6 +1,6 @@
 import argparse
 
-from . import clean, download, live, weather
+from . import cams, clean, download, live, weather
 
 COMMANDS = {
     "registry": download.registry,
@@ -10,6 +10,9 @@ COMMANDS = {
     "weather-forecasts": weather.forecasts,
     "bundle": live.bundle,
     "forecast": live.run,
+    "cams-test": cams.test,
+    "cams": cams.download,
+    "cams-clean": cams.clean,
 }
 
 

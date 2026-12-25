@@ -533,10 +533,154 @@ measures at the next check, plus a comparison with the CAMS air-quality forecast
 """),
 ]
 
+NB04 = [
+    md("""
+# 04: How do we compare with the official European forecast?
+
+**Question:** is our model better than CAMS, the Copernicus air-quality forecast for Europe, for
+Lombardy's PM10, 1 to 3 days ahead? And does combining the two help?
+
+**CAMS:** the ensemble median of eleven European air-quality models, 0.1° grid (about 10 km),
+run every day at 00 UTC. We take the grid cell nearest to each station and average the hours of
+each Italian calendar day. Lead day 0 (the run's own day) is our h = 1, lead day 1 is h = 2,
+lead day 2 is h = 3: both forecasts are made on the same morning.
+
+**Fair test:** same stations, same days, same scores. Our model uses only the weather forecasts
+that were really available. Any correction (CAMS bias, blend weight) is fitted on the validation
+months (January to March 2024) and scored on the test winters 2024-25 and 2025-26.
+
+*Contains modified Copernicus Atmosphere Monitoring Service information [2026]. Neither the
+European Commission nor ECMWF is responsible for any use that may be made of the Copernicus
+information or data it contains. Licence: CC BY 4.0.*
+"""),
+    code("""
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from smog_alert import baselines, calibrate, features, model, paths
+from smog_alert import trafficlight as tl
+from smog_alert.sources import DAILY_LIMIT
+
+st = pd.read_parquet(paths.CLEAN / "stations.parquet")
+pm = pd.read_parquet(paths.CLEAN / "pm10_daily.parquet")
+sp = pd.read_csv(paths.RAW / "weather" / "sensor_points.csv", dtype=str)
+cams = pd.read_parquet(paths.CLEAN / "cams_daily.parquet")
+w_hist, w_fc = features.load_weather()
+models, cal = model.load(), calibrate.load()
+TEST = ["2024-25", "2025-26"]
+grid = baselines.to_grid(pm)
+print(f"CAMS: {len(cams):,} station-days, runs {cams.run.min().date()} to {cams.run.max().date()}")
+"""),
+    code("""
+tables = {}
+for h in (1, 2, 3):
+    d = features.build(pm, st, sp, w_hist, w_fc[h], h, features.TRAIN_END)
+    d = calibrate.apply_station(cal["station"][h], d.join(model.predict(models[h], d)))
+    c = cams[cams.lead_day == h - 1].assign(t=lambda x: x.run - pd.Timedelta(days=1))
+    d = d.merge(c[["sensor", "t", "date", "cams"]], on=["sensor", "t", "date"], how="inner")
+    d["persistence"] = d["pm_t"]
+    val = d[calibrate.in_validation(d.date)]
+    d["cams_corrected"] = (d.cams - (val.cams - val.y).mean()).clip(lower=0)
+    val = d[calibrate.in_validation(d.date)]
+    weights = np.linspace(0, 1, 21)
+    mae = [(w * val.pred_cal + (1 - w) * val.cams_corrected - val.y).abs().mean() for w in weights]
+    d["w_model"] = w = weights[int(np.argmin(mae))]
+    d["blend"] = w * d.pred_cal + (1 - w) * d.cams_corrected
+    tables[h] = d
+    print(f"h = {h}: {len(d):,} station-days with both forecasts "
+          f"({len(val):,} in validation); CAMS bias on validation {(val.cams - val.y).mean():+.1f}; "
+          f"blend weight on our model {w:.2f}")
+"""),
+    md("## 1. Station by station"),
+    code("""
+METHODS = {"persistence": "tomorrow = today", "cams": "CAMS", "cams_corrected": "CAMS, bias corrected",
+           "pred_cal": "our model", "blend": "blend"}
+rows = []
+for h, d in tables.items():
+    te = d[d.season.isin(TEST)]
+    for col, name in METHODS.items():
+        s = baselines.scores(te.y, te[col])
+        rows.append({"h": h, "method": name, "MAE": s["MAE"], "RMSE": s["RMSE"],
+                     "bias": (te[col] - te.y).mean(), "F1 above 50": s["F1"], "n": len(te)})
+station = pd.DataFrame(rows).set_index(["h", "method"])
+station.round(2)
+"""),
+    code("""
+fig, ax = plt.subplots(figsize=(8, 3.8))
+mae = station["MAE"].unstack("method")[list(METHODS.values())]
+mae.plot.bar(ax=ax, width=0.8, color=["#bbbbbb", "#7fa7d1", "#3d6fa8", "#e8833a", "#8e5bb5"])
+ax.set(xlabel="days ahead", ylabel="mean absolute error (µg/m³)", title="Station forecasts, test winters")
+ax.legend(frameon=False, fontsize=8, ncol=3)
+ax.tick_params(axis="x", rotation=0)
+ax.grid(axis="y", alpha=0.3)
+"""),
+    md("## 2. Province averages (what the anti-smog rule uses)"),
+    code("""
+rows = []
+for h, d in tables.items():
+    te = d[d.season.isin(TEST)]
+    obs = tl.provincial_means(te[["sensor", "date", "y"]], st, col="y").stack().rename("obs")
+    for col, name in METHODS.items():
+        f = tl.provincial_means(te[["sensor", "date", col]], st, col=col).stack().rename("f")
+        m = pd.concat([obs, f], axis=1).dropna()
+        s = baselines.scores(m.obs, m.f)
+        rows.append({"h": h, "method": name, "MAE": s["MAE"], "F1 above 50": s["F1"],
+                     "precision": s["precision"], "recall": s["recall"]})
+province = pd.DataFrame(rows).set_index(["h", "method"])
+province.round(3)
+"""),
+    md(
+        "## 3. One winter, one province\nMilano's provincial average in January 2025, forecasts made 2 days ahead."
+    ),
+    code("""
+d = tables[2]
+win = d[(d.date >= "2025-01-01") & (d.date <= "2025-02-15")]
+cols = {"y": "measured", "pred_cal": "our model", "cams": "CAMS"}
+mi = {name: tl.provincial_means(win[["sensor", "date", c]], st, col=c)["MI"] for c, name in cols.items()}
+ax = pd.DataFrame(mi).plot(figsize=(9, 3.5), color=["#222222", "#e8833a", "#3d6fa8"], lw=1.8)
+ax.axhline(DAILY_LIMIT, ls="--", color="#c0392b", lw=1)
+ax.set(xlabel=None, ylabel="PM10 (µg/m³)", title="Milano, 2 days ahead")
+ax.legend(frameon=False)
+"""),
+    md("""
+## What we learned
+
+- **Our model beats CAMS clearly for Lombardy's stations.** On the test winters the station error
+  (MAE) is 6.9 / 8.9 / 10.2 µg/m³ at 1 / 2 / 3 days ahead, against 12.0 / 12.6 / 12.7 for CAMS:
+  42%, 29% and 19% lower. For the provincial averages it is 6.0 / 8.1 / 9.6 against
+  10.5 / 11.0 / 11.2.
+- **CAMS predicts too high and raises too many alarms.** It is about 4 µg/m³ too high on
+  average and catches 72–74% of the provincial days above 50, but only 42–44% of its warnings
+  come true. Removing its bias barely helps (MAE 11.8 at 1 day), so the gap is not just an offset.
+- **CAMS keeps its skill further ahead.** Its error hardly grows from 1 to 3 days, while ours does.
+  At 3 days, CAMS's F1 for provincial days above 50 (0.54) is a little above our model's (0.53).
+- **Combining the two is best.** A weighted average (weights chosen on January to March 2024:
+  80%, 70% and 65% our model at 1, 2 and 3 days) gives the lowest error everywhere. Station MAE
+  falls to 6.7 / 8.3 / 9.2, provincial MAE to 5.7 / 7.2 / 8.2, and the provincial F1 at 3 days
+  rises from 0.53 to 0.57.
+- **Why this makes sense.** CAMS is a physical model on a 10 km grid for all of Europe, not tuned to
+  single stations. Our model learned each station's local behaviour from years of its own data,
+  but it has no chemistry and no view of air moving in from far away. The two make different
+  mistakes, so they help each other.
+- **Limits.** CAMS also publishes forecasts corrected at the stations themselves (its "optimised at
+  observation sites" product). That would be a harder opponent, and a good next test. The CAMS day
+  is built from hourly values in Italian time, and lead day 0 has 23 of its 24 hours.
+
+**Next:** the blend needs a CAMS forecast every morning. That means adding the data store key
+as a GitHub secret; possible later. For now the live app keeps our model alone.
+
+*Contains modified Copernicus Atmosphere Monitoring Service information [2026]. Neither the
+European Commission nor ECMWF is responsible for any use that may be made of the Copernicus
+information or data it contains. Licence: CC BY 4.0.*
+"""),
+]
+
 NOTEBOOKS = {
     "01": ("01_data_and_baselines.ipynb", NB01),
     "02": ("02_weather_and_first_model.ipynb", NB02),
     "03": ("03_calibration_and_traffic_light.ipynb", NB03),
+    "04": ("04_cams_benchmark.ipynb", NB04),
 }
 
 

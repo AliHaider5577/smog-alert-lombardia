@@ -21,6 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "jupyter", "nbconvert"]
+cams = ["cdsapi>=0.7.4", "xarray>=2024.1", "netCDF4>=1.6"]
 
 [project.scripts]
 smog-data = "smog_alert.cli:data"

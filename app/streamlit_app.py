@@ -217,8 +217,8 @@ with tab_record:
     st.markdown(
         "**Back-test** (winters 2024-25 and 2025-26, with the weather forecasts that were really "
         "available at the time): provincial average error 6.0 / 8.1 / 9.5 µg/m³ at 1 / 2 / 3 days, "
-        "against 8.9 / 12.6 / 14.4 for “tomorrow = today”. For the next check, a Brier score of 0.042 "
-        "against 0.130."
+        "against 8.9 / 12.6 / 14.4 for “tomorrow = today” and 10.5 / 11.0 / 11.2 for CAMS, the official "
+        "European air-quality forecast. For the next check, a Brier score of 0.042 against 0.130."
     )
 
 # ------------------------------------------------------------------ how it works
@@ -238,6 +238,10 @@ level 1 starts after two days in a row above {limit:.0f} µg/m³ in a province's
 Mondays and Thursdays; level 2 after seven days; measures stop after two clean days.
 Rebuilt from open data, it matches the Region's announcements we checked (January and December 2026).
 
+**Compared with CAMS**, the Copernicus air-quality forecast for Europe, our model's error is 42%, 29%
+and 19% lower at 1, 2 and 3 days ahead for these stations. CAMS keeps more of its skill further
+ahead, and a blend of the two did best of all in testing.
+
 **Limits.** This is not an official forecast: the Region also weighs other information, and the open
 station list does not mark industrial stations. Probabilities near the top are still a little high.
 
@@ -245,7 +249,10 @@ station list does not mark industrial stations. Probabilities near the top are s
 """
     )
     st.caption(
-        f"Data: {summary['attribution']['arpa']}. {summary['attribution']['open_meteo']}. {summary['note']}"
+        f"Data: {summary['attribution']['arpa']}. {summary['attribution']['open_meteo']}. "
+        "Benchmark: contains modified Copernicus Atmosphere Monitoring Service information [2026] "
+        "(CC BY 4.0); neither the European Commission nor ECMWF is responsible for any use made of it. "
+        f"{summary['note']}"
     )
 
 st.divider()
