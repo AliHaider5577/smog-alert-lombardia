@@ -62,7 +62,7 @@ summary, stations, hist = load()
 limit = summary["limit"]
 provinces = summary["provinces"]
 
-st.title("🌫️ Smog Alert Lombardia")
+st.title("Smog Alert Lombardia")
 st.markdown(
     "PM10 air pollution forecast for Lombardy, 1 to 3 days ahead, and the chance that each "
     "province's **anti-smog measures** (the Region's *semaforo antismog*) switch on. "

@@ -1,67 +1,140 @@
 # Smog Alert Lombardia
 
-Open-data forecasts of PM10 air pollution for Lombardy, 1 to 3 days ahead, with the
-probability of going over the 50 µg/m³ daily limit and of the province's anti-smog
-measures being switched on.
+**PM10 air-pollution forecast for Lombardy, 1 to 3 days ahead, with the chance that each province's anti-smog measures switch on. Built only from open data, tested on unseen winters, updated every morning.**
 
-**Status:** step 5 of 6 (live forecast, compared with the official European forecast).
+[![Live app](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://smog-alert-lombardia.streamlit.app)
+[![CI](https://github.com/AliHaider5577/smog-alert-lombardia/actions/workflows/ci.yml/badge.svg)](https://github.com/AliHaider5577/smog-alert-lombardia/actions/workflows/ci.yml)
+[![Daily forecast](https://github.com/AliHaider5577/smog-alert-lombardia/actions/workflows/daily.yml/badge.svg)](https://github.com/AliHaider5577/smog-alert-lombardia/actions/workflows/daily.yml)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Live app:** https://smog-alert-lombardia.streamlit.app
+![Provinces tab of the live app](docs/images/app_provinces.jpg)
 
-See [docs/01_data_and_gap_report.md](docs/01_data_and_gap_report.md).
+## Why
 
-## Data (all open)
+Lombardy has some of the worst winter air in Europe. When a province's average PM10 stays above
+the EU limit of 50 µg/m³ for two days, Regione Lombardia switches on traffic and heating limits
+(the *semaforo antismog*). Official forecasts exist, but none of them is open, checked against
+the past, and turned into the question people ask: **will the measures start?**
 
-- Air quality: ARPA Lombardia via Regione Lombardia open data, CC0 1.0 (public domain).
-- Weather: Open-Meteo.com, CC BY 4.0.
-- Benchmark only: CAMS European air quality forecasts, Copernicus Atmosphere Data Store, CC BY 4.0.
-  Contains modified Copernicus Atmosphere Monitoring Service information [2026]. Neither the
-  European Commission nor ECMWF is responsible for any use that may be made of the Copernicus
-  information or data it contains.
+## Results
 
-## Get the data
+Test winters 2024-25 and 2025-26, never seen in training. The model only uses the weather
+forecasts that were really available on the morning it would have run.
+
+Mean absolute error of the provincial average PM10 (µg/m³, lower is better):
+
+| Days ahead | Tomorrow = today | CAMS (official EU forecast) | This model | Blend of the two |
+|---|---|---|---|---|
+| 1 | 8.9 | 10.5 | **6.0** | **5.7** |
+| 2 | 12.7 | 11.0 | **8.1** | **7.2** |
+| 3 | 14.5 | 11.2 | **9.6** | **8.2** |
+
+- **42%, 29% and 19% lower error than CAMS** (Copernicus) at station level, at 1, 2 and 3 days ahead.
+- **Honest probabilities:** after isotonic recalibration, a forecast of 85% above the limit comes true about 81% of the time.
+- **Next anti-smog check:** Brier score 0.042 against 0.130 for "tomorrow = today", over 2,849 forecasts.
+- **The regional rule, rebuilt from open data,** matches the Region's announcements checked in January and December 2026.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph once["Built once (notebooks 01 to 03)"]
+    A[ARPA PM10 + Open-Meteo weather] --> B[Clean and join] --> C[45 features] --> D[Gradient boosting<br/>1, 2, 3 days ahead] --> E[Bias fix + isotonic<br/>calibration]
+  end
+  subgraph daily["Every morning (GitHub Actions)"]
+    F[Last 35 days of PM10<br/>+ weather forecast] --> G[Forecast] --> H[Provinces +<br/>traffic light] --> I[live/ JSON and CSV]
+  end
+  E -- model bundle --> G
+  I --> J[Streamlit app]
+```
+
+1. **Data:** daily PM10 from 95 ARPA Lombardia sensors (2010 to today) and hourly weather at 14 points that cover all stations.
+2. **Features (45):** recent PM10 at the station and across the region, the station's place and usual level, weather today and on the target day, weather change, calendar.
+3. **Models:** scikit-learn HistGradientBoosting, a regressor for the value and a classifier for the chance above 50, one pair per horizon.
+4. **Honest testing:** time-based splits (train 2017-18 to 2022-23, validate January to March 2024, test the next two winters) and real archived weather forecasts.
+5. **Calibration:** the air keeps getting cleaner, so the raw model ran about 3 µg/m³ high and was overconfident. A bias fix and isotonic regression, fitted on the validation months, correct both.
+6. **Traffic light:** the regional rule (DGR XII/2634 of 2024: two days above 50 checked on Mondays and Thursdays, level 2 after seven days, stop after two clean days) turns forecasts into the chance that the next check starts measures.
+7. **Production:** GitHub Actions runs `smog-data forecast` every morning and commits the results; the Streamlit app only reads those files.
+
+![Map tab of the live app](docs/images/app_map.jpg)
+
+## Notebooks
+
+| Notebook | What it answers |
+|---|---|
+| [01 Data and baselines](notebooks/01_data_and_baselines.ipynb) | How clean is the open data, and how good are simple forecasts? |
+| [02 Weather and first model](notebooks/02_weather_and_first_model.ipynb) | How much do weather forecasts help, and which features matter? |
+| [03 Calibration and traffic light](notebooks/03_calibration_and_traffic_light.ipynb) | Can the probabilities be trusted, and can we forecast the anti-smog check? |
+| [04 Comparison with CAMS](notebooks/04_cams_benchmark.ipynb) | Is the model better than the official European forecast? |
+
+The data sources, licences and a review of existing forecasts are in
+[docs/01_data_and_gap_report.md](docs/01_data_and_gap_report.md).
+
+## Run it yourself
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
+pytest
+
+# open data (polite downloads, a few minutes)
 smog-data registry
 smog-data pm10
-pytest
-```
+smog-data clean
+smog-data weather-history
+smog-data weather-forecasts
 
-## Results (test winters 2024-25 and 2025-26)
+# then run notebooks 01 to 03, and:
+smog-data bundle      # pack the trained models into live/model/
+smog-data forecast    # today's forecast -> live/
 
-Mean absolute error of the provincial average PM10, in µg/m³, using only the weather forecasts
-that were really available at the time:
-
-| Days ahead | Tomorrow = today | CAMS (official EU forecast) | Our model | Blend |
-|---|---|---|---|---|
-| 1 | 8.9 | 10.5 | 6.0 | 5.7 |
-| 2 | 12.7 | 11.0 | 8.1 | 7.2 |
-| 3 | 14.5 | 11.2 | 9.6 | 8.2 |
-
-The anti-smog rule rebuilt from open data matches the Region's announcements we checked. For the
-next Monday or Thursday check, the model's Brier score is 0.042 against 0.130 for "tomorrow = today".
-Details in the notebooks: 01 data and baselines, 02 weather and first model, 03 calibration and
-traffic light, 04 comparison with CAMS.
-
-## Daily forecast and dashboard
-
-- `smog-data bundle` packs the trained models into `live/model/` (run once, after notebook 03).
-- `smog-data forecast` downloads the latest PM10 and the weather forecast, then writes
-  `live/latest.json`, `live/stations_latest.csv` and a growing log in `live/history/`.
-- GitHub Actions runs the forecast every morning (`.github/workflows/daily.yml`) and commits the results.
-- The Streamlit app (`app/streamlit_app.py`) only reads those files:
-
-```bash
+# the app
 pip install -r app/requirements.txt
-streamlit run app/streamlit_app.py
+python -m streamlit run app/streamlit_app.py
 ```
 
-Weather comes from Open-Meteo's free API, which is for non-commercial use.
-This is a portfolio project, not an official forecast: the official anti-smog decisions are
-published by Regione Lombardia.
+The CAMS comparison needs a free Atmosphere Data Store account: put `ADS_API_KEY=...` in a local
+`.env` file, then `pip install -e ".[cams]"`, `smog-data cams` and `smog-data cams-clean`.
 
-## Licence
+## Project structure
 
-Code: MIT. Data keeps its own licence (see above).
+```
+src/smog_alert/
+  sources.py, download.py, clean.py   open data portal, polite downloads, cleaning
+  weather.py, features.py             Open-Meteo weather, the 45 features
+  model.py, calibrate.py              gradient boosting, bias fix, isotonic recalibration
+  trafficlight.py                     the regional anti-smog rule
+  live.py                             model bundle and the daily forecast
+  cams.py                             CAMS download and reader (benchmark)
+app/streamlit_app.py                  dashboard (reads live/ only)
+live/                                 daily results and their history, written by GitHub Actions
+notebooks/                            analysis, generated by tools/build_notebooks.py
+tests/                                42 pytest tests
+```
+
+## Data and licences
+
+| Source | Used for | Licence |
+|---|---|---|
+| ARPA Lombardia, via [dati.lombardia.it](https://www.dati.lombardia.it) | PM10 measurements and station list | CC0 1.0 |
+| [Open-Meteo](https://open-meteo.com) | Past weather, archived and live weather forecasts | CC BY 4.0 |
+| [CAMS European air quality forecasts](https://ads.atmosphere.copernicus.eu/datasets/cams-europe-air-quality-forecasts), Copernicus Atmosphere Data Store | Benchmark only | CC BY 4.0 |
+
+Contains modified Copernicus Atmosphere Monitoring Service information [2026]. Neither the
+European Commission nor ECMWF is responsible for any use that may be made of the Copernicus
+information or data it contains. Raw data is never committed to this repository. Open-Meteo's
+free API is for non-commercial use.
+
+## Limits
+
+- Not an official forecast. The anti-smog decisions are published by Regione Lombardia, which can also weigh other information.
+- The provincial average is a close stand-in for the official one: the open station list does not mark industrial stations.
+- Only three months of archived weather forecasts were available for calibration; probabilities at the very top are still a little high.
+- The model has no atmospheric chemistry. CAMS keeps more skill further ahead, which is why the blend helps.
+
+## Author
+
+Ali Haider, [learnaiwithali.com](https://learnaiwithali.com) · [GitHub](https://github.com/AliHaider5577)
+
+Code under the [MIT licence](LICENSE). Data keeps its own licence (see above).
