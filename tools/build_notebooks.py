@@ -630,8 +630,32 @@ for h, d in tables.items():
 province = pd.DataFrame(rows).set_index(["h", "method"])
 province.round(3)
 """),
+    md("""
+## 3. When the level jumps
+
+An average can hide the hard days. Here the one-day provincial test is split by how much the
+measured average really changed from the day before. This split uses the real result, so it only
+explains the error; nobody knows it in advance. "Tomorrow = today" wins on calm days and loses on
+big jumps by definition, so CAMS is the fairer comparison.
+"""),
+    code("""
+te = tables[1][tables[1].season.isin(TEST)]
+cols = ["y", *METHODS]
+jump = pd.concat({c: tl.provincial_means(te[["sensor", "date", c]], st, col=c).stack() for c in cols}, axis=1).dropna()
+change = jump.y - jump.persistence
+error = jump[list(METHODS)].sub(jump.y, axis=0).abs().rename(columns=METHODS)
+size = pd.cut(change.abs(), [0, 5, 10, 20, np.inf], right=False,
+              labels=["under 5", "5 to 10", "10 to 20", "20 or more"]).rename("real change (µg/m³)")
+by_size = error.groupby(size, observed=True).mean()
+by_size.insert(0, "cases", size.value_counts())
+by_size.loc["20 or more, rises only"] = [(change >= 20).sum(), *error[change >= 20].mean()]
+big = change.abs() >= 20
+right = np.sign(jump.pred_cal - jump.persistence)[big] == np.sign(change)[big]
+print(f"{len(jump):,} province-days. Jumps of 20 or more: our model has the direction right in {right.mean():.0%}")
+by_size.astype({"cases": int}).round(1)
+"""),
     md(
-        "## 3. One winter, one province\nMilano's provincial average in January 2025, forecasts made 2 days ahead."
+        "## 4. One winter, one province\nMilano's provincial average in January 2025, forecasts made 2 days ahead."
     ),
     code("""
 d = tables[2]
@@ -659,6 +683,9 @@ ax.legend(frameon=False)
   80%, 70% and 65% our model at 1, 2 and 3 days) gives the lowest error everywhere. Station MAE
   falls to 6.7 / 8.3 / 9.2, provincial MAE to 5.7 / 7.2 / 8.2, and the provincial F1 at 3 days
   rises from 0.53 to 0.57.
+- **Big jumps are our model's weak point.** When the provincial average changes by 20 µg/m³ or more
+  in a day (346 of 4,004 cases), its one-day error is 14.0, against 11.2 for CAMS and 12.3 for the
+  blend. It gets the direction right 97% of the time but underestimates the size.
 - **Why this makes sense.** CAMS is a physical model on a 10 km grid for all of Europe, not tuned to
   single stations. Our model learned each station's local behaviour from years of its own data,
   but it has no chemistry and no view of air moving in from far away. The two make different
