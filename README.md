@@ -37,6 +37,23 @@ Mean absolute error of the provincial average PM10 (µg/m³, lower is better):
 - **Next anti-smog check:** Brier score 0.042 against 0.130 for "tomorrow = today", over 2,849 forecasts.
 - **The regional rule, rebuilt from open data,** matches the Region's announcements checked in January and December 2026.
 
+### When the level jumps
+
+The same one-day test, split by how much the provincial average really changed from the day before
+(4,004 province-days):
+
+| Real change in one day | Cases | Tomorrow = today | CAMS | This model | Blend |
+|---|---|---|---|---|---|
+| Under 5 µg/m³ | 1,489 | **2.3** | 10.2 | 4.0 | 4.2 |
+| 5 to 10 | 1,143 | 7.2 | 10.7 | 4.8 | **4.7** |
+| 10 to 20 | 1,026 | 13.8 | 10.4 | 7.6 | **6.7** |
+| 20 or more | 346 | 28.7 | **11.2** | 14.0 | 12.3 |
+
+On jumps of 20 or more, the model gets the direction right 97% of the time but underestimates the
+size, and CAMS is better. Sudden rises are the hardest (112 cases): 19.6 for this model, 15.4 for
+CAMS. "Tomorrow = today" wins on calm days and loses on big jumps by definition, so CAMS is the
+fairer comparison here.
+
 ## How it works
 
 ```mermaid
@@ -133,6 +150,7 @@ free API is for non-commercial use.
 - Not an official forecast. The anti-smog decisions are published by Regione Lombardia, which can also weigh other information.
 - The provincial average is a close stand-in for the official one: the open station list does not mark industrial stations.
 - Only three months of archived weather forecasts were available for calibration; probabilities at the very top are still a little high.
+- Sudden jumps are hard: when the level changes by 20 µg/m³ or more in a day, CAMS is more accurate one day ahead (see Results).
 - The model has no atmospheric chemistry. CAMS keeps more skill further ahead, which is why the blend helps.
 
 ## Author
