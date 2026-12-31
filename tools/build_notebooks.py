@@ -654,6 +654,23 @@ right = np.sign(jump.pred_cal - jump.persistence)[big] == np.sign(change)[big]
 print(f"{len(jump):,} province-days. Jumps of 20 or more: our model has the direction right in {right.mean():.0%}")
 by_size.astype({"cases": int}).round(1)
 """),
+    md("""
+**The same question without hindsight.** The real jump is only known afterwards. So here the days
+are split by the jump that CAMS predicts, which is known in advance. The last lines test a simple
+switch: use CAMS on the days when it predicts a jump of 20 or more, and our model on the others.
+"""),
+    code("""
+predicted = (jump.cams - jump.persistence).abs()
+size_cams = pd.cut(predicted, [0, 5, 10, 20, np.inf], right=False,
+                   labels=["under 5", "5 to 10", "10 to 20", "20 or more"]).rename("change CAMS predicts (µg/m³)")
+by_cams = error.groupby(size_cams, observed=True).mean()
+by_cams.insert(0, "cases", size_cams.value_counts())
+by_cams["real jump of 20 or more"] = big.groupby(size_cams, observed=True).mean()
+switch = jump.cams.where(predicted >= 20, jump.pred_cal)
+print(f"mean error, all days: our model {error['our model'].mean():.1f}, blend {error['blend'].mean():.1f}, "
+      f"switch to CAMS on predicted jumps {(switch - jump.y).abs().mean():.1f}")
+by_cams.round({**{m: 1 for m in METHODS.values()}, "real jump of 20 or more": 2})
+"""),
     md(
         "## 4. One winter, one province\nMilano's provincial average in January 2025, forecasts made 2 days ahead."
     ),
@@ -686,6 +703,9 @@ ax.legend(frameon=False)
 - **Big jumps are our model's weak point.** When the provincial average changes by 20 µg/m³ or more
   in a day (346 of 4,004 cases), its one-day error is 14.0, against 11.2 for CAMS and 12.3 for the
   blend. It gets the direction right 97% of the time but underestimates the size.
+- **But CAMS's win there can't be used in advance.** When CAMS predicts a jump of 20 or more (951
+  cases), only 22% of them really happen. On those days its error is 19.6, against 7.5 for our model
+  and 7.0 for the blend. Switching to CAMS on those days raises the total error from 6.0 to 8.9.
 - **Why this makes sense.** CAMS is a physical model on a 10 km grid for all of Europe, not tuned to
   single stations. Our model learned each station's local behaviour from years of its own data,
   but it has no chemistry and no view of air moving in from far away. The two make different
