@@ -54,6 +54,10 @@ size, and CAMS is better. Sudden rises are the hardest (112 cases): 19.6 for thi
 CAMS. "Tomorrow = today" wins on calm days and loses on big jumps by definition, so CAMS is the
 fairer comparison here.
 
+When CAMS itself *predicts* a jump of 20 or more, though (951 cases), its error is 19.6 against 7.5 for
+this model and 7.0 for the blend, because only 22% of those jumps really happen. So its win on real
+jumps cannot be used in advance.
+
 ## How it works
 
 ```mermaid
