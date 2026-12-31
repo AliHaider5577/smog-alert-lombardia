@@ -46,7 +46,7 @@ The same one-day test, split by how much the provincial average really changed f
 |---|---|---|---|---|---|
 | Under 5 µg/m³ | 1,489 | **2.3** | 10.2 | 4.0 | 4.2 |
 | 5 to 10 | 1,143 | 7.2 | 10.7 | 4.8 | **4.7** |
-| 10 to 20 | 1,026 | 13.8 | 10.4 | 7.6 | **6.7** |
+| 10 to 20 | 1,026 | 13.8 | 10.4 | 7.5 | **6.7** |
 | 20 or more | 346 | 28.7 | **11.2** | 14.0 | 12.3 |
 
 On jumps of 20 or more, the model gets the direction right 97% of the time but underestimates the
